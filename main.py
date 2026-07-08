@@ -48,24 +48,26 @@ class OrderRequest(BaseModel):
 # Rate Limiter
 # -----------------------
 
-def check_rate_limit(client_id: str, response: Response):
+from fastapi.responses import JSONResponse
+
+def check_rate_limit(client_id: str):
     now = time.time()
 
     timestamps = rate_limit_store.get(client_id, [])
-
     timestamps = [t for t in timestamps if now - t < WINDOW]
 
     if len(timestamps) >= RATE_LIMIT:
-        retry_after = WINDOW - (now - timestamps[0])
-        response.headers["Retry-After"] = str(max(1, int(retry_after)))
-        raise HTTPException(
+        retry_after = max(1, int(WINDOW - (now - timestamps[0])))
+
+        return JSONResponse(
             status_code=429,
-            detail="Rate limit exceeded",
-            headers={"Retry-After": str(max(1, int(retry_after)))}
+            content={"detail": "Rate limit exceeded"},
+            headers={"Retry-After": str(retry_after)}
         )
 
     timestamps.append(now)
     rate_limit_store[client_id] = timestamps
+    return None
 
 
 # -----------------------
@@ -81,7 +83,9 @@ def create_order(
 ):
     global next_order_id
 
-    check_rate_limit(client_id, response)
+    limit = check_rate_limit(client_id)
+    if limit:
+        return limit
 
     if idempotency_key in idempotency_store:
         return idempotency_store[idempotency_key]
@@ -110,7 +114,9 @@ def list_orders(
     response: Response = None,
     client_id: str = Header("default", alias="X-Client-Id"),
 ):
-    check_rate_limit(client_id, response)
+    limit = check_rate_limit(client_id)
+    if limit:
+        return limit
 
     if cursor is None:
         start = 1
