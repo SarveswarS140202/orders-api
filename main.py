@@ -83,9 +83,9 @@ def create_order(
 ):
     global next_order_id
 
-    limit = check_rate_limit(client_id)
-    if limit:
-        return limit
+    rate = check_rate_limit(client_id)
+    if rate:
+        return rate
 
     if idempotency_key in idempotency_store:
         return idempotency_store[idempotency_key]
@@ -114,9 +114,9 @@ def list_orders(
     response: Response = None,
     client_id: str = Header("default", alias="X-Client-Id"),
 ):
-    limit = check_rate_limit(client_id)
-    if limit:
-        return limit
+    rate = check_rate_limit(client_id)
+    if rate:
+        return rate
 
     if cursor is None:
         start = 1
